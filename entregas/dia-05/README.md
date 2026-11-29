@@ -49,12 +49,19 @@ Completar después de la ejecución local:
 
 | Evidencia requerida | Resultado |
 |---|---|
-| Prompt de exploración utilizado | Pendiente de registrar |
-| Problema real y corrección | Pendiente de inspección de capturas |
-| Error o mala decisión de la IA y detección | Pendiente de documentar |
-| Comando aprobado o rechazado y motivo | Pendiente de documentar |
-| Resultado de las cuatro pruebas | Pendiente de ejecutar |
-| Falla provocada y resultado tras revertirla | Pendiente de ejecutar |
+| Prompt de exploración utilizado | Pendiente: no se realizó exploración manual con Supabase. |
+| Problema y corrección | Playwright no podía hacer clic directamente en el checkbox; se corrigió haciendo clic en `label.filter-control`. |
+| Error o mala decisión de la IA y detección | La primera sugerencia fue usar `.check()`; el registro de Playwright mostró que el interruptor visual interceptaba el clic. |
+| Comando aprobado o rechazado y motivo | Pendiente de documentar una decisión concreta. |
+| Resultado de las cuatro pruebas | 4 aprobadas con datos simulados; no validan Supabase real. |
+| Falla provocada y resultado tras revertirla | La prueba de existencias bajas falló con la condición invertida; después de restaurarla, las 4 pruebas pasaron. |
+
+### Actividades todavía pendientes
+
+- Configurar `.env` con credenciales reales de Supabase.
+- Ejecutar las pruebas contra Supabase real.
+- Realizar la exploración manual.
+- Guardar las capturas originales de escritorio y móvil.
 
 ## Detección de regresiones
 
