@@ -32,18 +32,30 @@ async function accessToken(page) {
 }
 
 async function deleteProductBySku(page, sku) {
-  const token = await accessToken(page);
-  if (!token) return;
-  const response = await page.request.get(new URL('/api/products', page.url()).toString(), {
-    headers: { Authorization: `Bearer ${token}` }
-  });
-  if (!response.ok()) return;
-  const { products } = await response.json();
-  const product = products.find((item) => item.sku === sku);
-  if (product) {
-    await page.request.delete(new URL(`/api/products/${encodeURIComponent(product.id)}`, page.url()).toString(), {
-      headers: { Authorization: `Bearer ${token}` }
-    });
+  if (page.isClosed()) return;
+
+  try {
+    const token = await accessToken(page);
+    if (!token || page.isClosed()) return;
+
+    const response = await page.request.get(
+      new URL('/api/products', page.url()).toString(),
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+
+    if (!response.ok()) return;
+
+    const { products } = await response.json();
+    const product = products.find((item) => item.sku === sku);
+
+    if (product) {
+      await page.request.delete(
+        new URL(`/api/products/${encodeURIComponent(product.id)}`, page.url()).toString(),
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+    }
+  } catch (error) {
+    console.warn('No se pudo limpiar el producto de prueba:', error.message);
   }
 }
 
@@ -87,10 +99,13 @@ test('agrega un producto al inventario', async ({ page }) => {
   }
 });
 
+
 test('marca como existencias bajas un producto debajo del mínimo', async ({ page }) => {
   await signIn(page);
   await expect(page.locator('#workspace')).toBeVisible();
+
   const sku = `LOW-${randomUUID().slice(0, 8).toUpperCase()}`;
+
   try {
     await addProduct(page, {
       name: `Producto bajo mínimo ${sku}`,
@@ -98,10 +113,17 @@ test('marca como existencias bajas un producto debajo del mínimo', async ({ pag
       quantity: 2,
       minimum: 5
     });
+
     const product = page.locator('.product-card').filter({ hasText: sku });
+
     await expect(product).toContainText('Existencias bajas');
-    await page.locator('#low-stock-filter').check();
-    await expect(product).toBeVisible();
+
+    const filter = page.locator('#low-stock-filter');
+const filterLabel = page.locator('label.filter-control');
+
+await filterLabel.click();
+await expect(filter).toBeChecked();
+await expect(product).toBeVisible();
   } finally {
     await deleteProductBySku(page, sku);
   }
