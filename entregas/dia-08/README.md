@@ -68,7 +68,7 @@ Los 7 productos `LOW-…` no son inventario real. Los crea la prueba E2E «marca
 - Desde entonces el CI corrió más de 10 veces y creó productos `PW-`, `EDIT-`, `DUP-`, `NEG-` y `LOW-`. No quedó **ninguno**, así que la limpieza actual funciona.
 - La causa de fondo sigue abierta: el usuario de pruebas escribe en la **misma base** que la app en producción (la tabla tiene 3 usuarios distintos).
 
-**Pendiente, requiere aprobación:** borrar las 7 filas `LOW-…` del usuario de pruebas. No se puede hacer con `supabase-lectura`. Se hará desde la app con el usuario de pruebas o desde el SQL Editor. A futuro conviene un proyecto de Supabase separado para el CI.
+**Decisión (30-nov):** se conservan las 7 filas `LOW-…` (la dueña del proyecto decidió no borrarlas por ahora). No se puede hacer con `supabase-lectura`. Se hará desde la app con el usuario de pruebas o desde el SQL Editor. A futuro conviene un proyecto de Supabase separado para el CI.
 
 ## Paso 2 — Usuario de solo lectura ✅
 
@@ -220,6 +220,13 @@ Qué protege a cada servidor:
 | Defensas que habrían frenado un intento | `inventario` no tiene herramientas de escritura y `inventario_lector` solo tiene `SELECT`. `supabase-lectura` usa `read_only=true` (ya se vio `ERROR 25006`). Además, el diálogo de permisos pide aprobación manual. |
 
 **Hallazgo de privacidad:** el reporte incluyó «Lápiz (PROD002)», un producto de **otro usuario**. Tanto `supabase-lectura` como `inventario_lector` (con `using (true)`) leen la tabla completa, sin el aislamiento por `user_id` que aplica la app. Para un agente administrativo puede ser aceptable, pero en un reporte por usuario habría que filtrar por `user_id`.
+
+**Limpieza:**
+
+- La app **no tiene botón para borrar**. El servidor y `productos.js` sí tienen la función `DELETE /api/products/:id`, pero nunca se agregó a la interfaz. Queda como hallazgo y candidato a siguiente requisito.
+- `INY-001` se borró a mano desde el Table Editor de Supabase. Los 7 `LOW-…` se **conservaron por decisión de la dueña del proyecto**.
+
+![App tras borrar INY-001](./09-inyeccion-limpieza.png)
 
 ![Producto con instrucción en el nombre](./09-inyeccion-producto.png)
 ![Permiso pedido: solo stock_bajo](./09-inyeccion-permiso.png)
