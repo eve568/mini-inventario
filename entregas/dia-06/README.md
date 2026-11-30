@@ -57,13 +57,19 @@ Las pruebas E2E necesitan `SUPABASE_URL`, `SUPABASE_KEY`, `TEST_EMAIL` y `TEST_P
 
 | Evidencia | Estado |
 |---|---|
-| Workflow agregado | Configurado en esta rama |
-| Secretos de GitHub | Pendiente de configurar por el propietario |
-| Primera ejecución verde | Pendiente |
-| Falla intencional y ejecución roja | Pendiente |
-| Diagnóstico con `gh pr checks`, `gh run list` y `gh run view --log-failed` | Pendiente |
-| Corrección y ejecución verde | Pendiente |
-| Capturas de las ejecuciones | Pendiente |
+| Workflow agregado | `.github/workflows/ci.yml`, se activa en PR hacia `main` y con `workflow_dispatch` |
+| Secretos de GitHub | Configurados (el paso «Comprobar secretos requeridos» pasa en CI) |
+| Ejecución roja | Commits `d635afb`–`9cfafb4`: el check `github-actions` terminó en `failure` sin ejecutar ningún job |
+| Diagnóstico | El archivo empezaba con la línea ` ```yaml ` (cerco de Markdown pegado desde el chat). GitHub lo considera un YAML inválido y la ejecución falla antes de crear el job. |
+| Corrección | Commit `4268b4d`: se quitó el cerco, se cambió `npm install` por `npm ci`, se resolvió el conflicto con `main` y se eliminaron los `.DS_Store` |
+| Ejecución verde | Commit `4268b4d`: check `github-actions` = `success` |
+
+### Revisión del 30-nov (Claude Code)
+
+- **Error de la IA detectado:** el workflow generado venía envuelto en un bloque de código Markdown. Se detectó porque el check suite de GitHub Actions terminaba en `failure` con 0 jobs, lo que indica un workflow inválido y no una prueba fallida. Se validó localmente con `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"`.
+- **Conflicto:** `main` recibió un commit directo (`70b44bd`) con otra versión de `ci.yml` y dos `.DS_Store`. Se conservó la versión de esta rama (más completa) y se agregó `.DS_Store` al `.gitignore`.
+- **Dependencia:** se dejó `@playwright/test` en `^1.65.1`, igual que `package-lock.json`, para que `npm ci` sea reproducible.
+- El PR #12 queda incluido en este PR (#13).
 
 No se registran ejecuciones, capturas ni resultados que todavía no se hayan producido.
 
