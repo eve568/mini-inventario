@@ -268,3 +268,16 @@ describe('API protegida de productos', () => {
     });
   });
 });
+
+describe('configuración para contenedores', () => {
+  it('escucha en 0.0.0.0 y en el puerto de process.env.PORT', () => {
+    const app = createApp({ env: { ...baseEnv, PORT: '10000' }, createSupabaseClient: fakeClientFactory() });
+    assert.equal(app.locals.host, '0.0.0.0');
+    assert.equal(app.locals.port, 10000);
+  });
+
+  it('usa el puerto 3000 si PORT no está definido', () => {
+    const app = createApp({ env: baseEnv, createSupabaseClient: fakeClientFactory() });
+    assert.equal(app.locals.port, 3000);
+  });
+});

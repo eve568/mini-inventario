@@ -1,0 +1,158 @@
+# Día 9 — Publica tu app y diagnostica un despliegue fallido
+
+## Objetivo
+
+Empaquetar Mini Inventario en un contenedor, publicarlo en Render con una URL real y usar el MCP de Render para leer una falla como en producción.
+
+- Rama: `dia-09-docker`
+- PR: [#16](https://github.com/eve568/mini-inventario/pull/16)
+- URL pública: ⏳ `https://mini-inventario-XXXX.onrender.com` (se obtiene al crear el servicio)
+
+> **Cómo leer este documento.** El contenedor se construyó, se ejecutó y se verificó en el CI de GitHub Actions: esta sesión en la nube no tiene demonio de Docker. Crear el servicio en Render, conectar su MCP y provocar la falla en `main` requieren tu cuenta y tu aprobación, porque `AGENTS.md` pide aprobación explícita antes de desplegar. Esos pasos están marcados con ⏳ y traen las instrucciones exactas. No se inventaron capturas ni logs.
+
+## Paso 1 — Contenedor
+
+**Prompt:**
+
+```text
+Crea un Dockerfile para Mini Inventario y un .dockerignore que excluya .env,
+node_modules, tests y entregas. La app debe escuchar en 0.0.0.0 y en
+process.env.PORT. No copies secretos a la imagen. Explícame cada instrucción.
+```
+
+### El Dockerfile, instrucción por instrucción
+
+| Instrucción | Para qué sirve |
+|---|---|
+| `FROM node:22-slim` | Usa Node 22 (el que exige el proyecto) sobre Debian slim, más ligera que la imagen completa. |
+| `ENV NODE_ENV=production` | Modo producción para Express y npm. |
+| `WORKDIR /app` | Carpeta de trabajo dentro del contenedor. |
+| `COPY package.json package-lock.json ./` | Copia primero los manifiestos, para que Docker reutilice la capa de dependencias si solo cambia el código. |
+| `RUN npm ci --omit=dev && npm cache clean --force` | Instala exactamente lo del lock, sin Playwright ni otras dependencias de desarrollo. |
+| `COPY server.js ./` y `COPY public ./public` | Copia solo lo que la app necesita para correr. |
+| `USER node` | No corre como root. |
+| `EXPOSE 3000` | Documenta el puerto por defecto. Render inyecta `PORT=10000`. |
+| `HEALTHCHECK … /health` | Docker marca el contenedor como sano solo si `/health` responde 200. |
+| `CMD ["node", "server.js"]` | Arranca el servidor. |
+
+`server.js` escucha ahora en `0.0.0.0` (variable `HOST`) y en `process.env.PORT`. Hay una prueba unitaria nueva en `test/server.test.js` que comprueba `host = 0.0.0.0` y `PORT=10000`.
+
+### `.dockerignore`
+
+Excluye `.env`, `.env.*` y `**/.env`, además de `node_modules`, `.venv`, `tests`, `test`, `entregas`, reportes de Playwright, `.git`, `.github`, configuración de agentes, `mcp-inventario`, `docs`, `supabase` y los `*.md`.
+
+### Verificación (job «Contenedor Docker» del CI)
+
+1. `docker build -t mini-inventario .`
+2. Comprueba que en la imagen **no** existen `/app/.env`, `/app/tests`, `/app/test`, `/app/entregas` ni el paquete de Playwright.
+3. `docker run -e PORT=10000 -p 10000:10000 …` con una URL y una llave **falsas**.
+4. `curl /health` devuelve `{"status":"ok"}` y `/` devuelve la página de Mini Inventario.
+
+```text
+Contenedor Docker: success
+Pruebas automatizadas: success
+Servidor MCP (Python): success
+```
+
+En tu máquina, con Docker Desktop:
+
+```sh
+docker build -t mini-inventario .
+docker run --env-file .env -e PORT=3000 -p 3000:3000 mini-inventario
+# Abre http://localhost:3000 e inicia sesión
+```
+
+⏳ Captura local: `entregas/dia-09/01-docker-local.png`
+
+## Paso 2 — Servicio en Render ⏳
+
+1. Integra primero los PR en orden: #13 → #14 → #15 → #16, cuando el CI de cada uno esté en verde.
+2. En Render, ve a **New → Web Service** y conecta `eve568/mini-inventario` (la app de Render ya está instalada en el repositorio).
+3. Configura:
+   - **Language:** Docker
+   - **Branch:** `main`
+   - **Instance type:** Free
+4. En **Environment**, agrega `SUPABASE_URL` y `SUPABASE_KEY`. Usa la llave publicable (`sb_publishable_…`), nunca `service_role`.
+5. Deja **Auto-Deploy: On Commit**.
+6. Opcional: en **Health Check Path**, escribe `/health`.
+7. Abre la URL pública, inicia sesión y guarda la captura `entregas/dia-09/02-render-login.png`.
+
+En Supabase, agrega la URL de Render en **Authentication → URL Configuration** si usas enlaces de confirmación por correo.
+
+## Paso 3 — MCP de Render ⏳
+
+```sh
+# Opción 1: plugin oficial, con OAuth y las skills de Render
+/plugin install render@claude-plugins-official
+/reload-plugins
+
+# Opción 2: llave de API, creada en Account Settings → API Keys
+claude mcp add --transport http render https://mcp.render.com/mcp --header "Authorization: Bearer $RENDER_API_KEY"
+
+# Codex:
+codex mcp add render --url https://mcp.render.com/mcp --bearer-token-env-var RENDER_API_KEY
+codex mcp list
+```
+
+Reglas:
+
+- **No** cambies variables de entorno desde el MCP; se cambian en el panel.
+- Aprueba manualmente cada despliegue.
+- Rechaza cualquier llamada a `update_environment_variables` o similar.
+
+## Paso 4 — Provocar y diagnosticar la falla ⏳
+
+Esto modifica `main` y lanza un despliegue, así que requiere tu aprobación explícita.
+
+```sh
+git switch main && git pull
+git switch -c dia-09-falla
+# Agrega al Dockerfile, antes de CMD:
+#   RUN npm run no-existe
+git commit -am "chore: provocar despliegue fallido (Día 9)"
+git push -u origin dia-09-falla
+# Abre el PR y haz merge. El job «Contenedor Docker» también fallará: es lo esperado.
+```
+
+**Prompt de diagnóstico:**
+
+```text
+Usa el MCP de Render para listar el último despliegue de mi servicio y leer sus
+logs. Explícame la causa exacta de la falla y qué línea la provocó. No cambies
+variables ni lances despliegues sin preguntarme.
+```
+
+**Resultado esperado** (para comparar con el real):
+
+- En el log de compilación: `npm error Missing script: "no-existe"`.
+- Después: `error: failed to solve: process "/bin/sh -c npm run no-existe" did not complete successfully: exit code: 1`.
+- La línea responsable es `RUN npm run no-existe` del Dockerfile.
+
+El job «Contenedor Docker» del CI detecta la misma falla antes de llegar a Render, en `docker build`. Ese es el argumento para no hacer merge con el CI en rojo.
+
+| Evidencia | Resultado |
+|---|---|
+| Herramientas del MCP usadas (`list_services`, `list_deploys`, `list_logs`) | ⏳ |
+| Causa explicada por el agente | ⏳ |
+| Captura del despliegue fallido: `03-render-deploy-fallido.png` | ⏳ |
+| Si el MCP no conecta: error de conexión y logs del panel | ⏳ |
+
+## Paso 5 — Reparar y verificar ⏳
+
+Quita la línea, haz merge, espera el despliegue en verde y pide:
+
+```text
+Abre https://TU-SERVICIO.onrender.com con playwright-cli, inicia sesión con
+TEST_EMAIL y TEST_PASSWORD del entorno y toma una captura.
+```
+
+La primera petición puede tardar cerca de un minuto, porque el servicio Free se duerme tras 15 minutos sin tráfico. Guarda `04-render-reparado.png`.
+
+## Bitácora
+
+| Evidencia | Detalle |
+|---|---|
+| Prompts clave | El del Dockerfile, el de diagnóstico y el de verificación con `playwright-cli`. |
+| Error o mala decisión de la IA | La primera versión del job de CI buscaba la carpeta `/app/node_modules/@playwright` y marcó la imagen como insegura. Al añadir un diagnóstico al mensaje de error, la anotación mostró que la carpeta estaba **vacía** (`npm ls` → `(empty)`): npm deja el directorio del *scope* al omitir dependencias de desarrollo. Era un falso positivo; se corrigió para buscar el paquete `@playwright/test`. |
+| Comando aprobado o rechazado | **Rechazado por el entorno:** integrar PR en `main` desde esta sesión; integrar despliega, y `AGENTS.md` exige aprobación. **No ejecutado a propósito:** el commit con `RUN npm run no-existe` en `main`, porque provoca un despliegue y debe aprobarlo la dueña del repositorio. |
+| Cómo se comprobó | Las anotaciones del check run «Contenedor Docker» (build, ausencia de `.env`, arranque con `PORT=10000`, `/health` = ok) y la prueba unitaria de host y puerto. ⏳ Falta la URL pública con inicio de sesión. |
