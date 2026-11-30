@@ -85,7 +85,7 @@ No se subió la captura de la pantalla de inicio de sesión, porque muestra el c
 
 En Supabase, agrega la URL de Render en **Authentication → URL Configuration** si usas enlaces de confirmación por correo.
 
-## Paso 3 — MCP de Render ⏳
+## Paso 3 — MCP de Render ✅
 
 ```sh
 # Opción 1: plugin oficial, con OAuth y las skills de Render
@@ -99,6 +99,28 @@ claude mcp add --transport http render https://mcp.render.com/mcp --header "Auth
 codex mcp add render --url https://mcp.render.com/mcp --bearer-token-env-var RENDER_API_KEY
 codex mcp list
 ```
+
+✅ **Hecho (30-nov).** Así quedó la conexión:
+
+1. **Primer intento, con llave de API de solo lectura:** el MCP quedó registrado con `claude mcp add … --header "Authorization: Bearer …"`, pero respondía `unauthorized` al listar *workspaces*.
+   - **Causa:** el primer registro se hizo con `$env:RENDER_API_KEY` vacía, y después `claude mcp add` decía «already exists» sin reemplazarlo.
+   - Además, la llave salió completa en una captura y se pegó dentro del chat del agente. El agente lo detectó y recomendó revocarla.
+2. **Solución:** usar el plugin o conector oficial de Render con **OAuth** (inicio de sesión con la cuenta, sin llave).
+   - El registro local viejo se desactivó con `/mcp → Disable in this project` y `claude mcp remove render -s local`.
+   - El conector se cargó al reiniciar Claude Code.
+3. **Prompt:** «Usa el MCP de Render para listar mis servicios y dime el estado del último despliegue de mini-inventario-elol. No cambies variables ni lances despliegues.»
+   - El modo automático estaba apagado y cada herramienta se aprobó a mano (`list_workspaces`, `list_services`, `list_deploys`).
+
+| Dato | Resultado |
+|---|---|
+| Workspace | My Workspace |
+| Servicio | `mini-inventario` (`mini-inventario-elol`): Docker, Free, Oregon, rama `main`, auto-deploy por commit, health check `/health` |
+| Último despliegue | `dep-dc6i00p7lnhs73f7tqe0`: **live**. Commit `2210bbd` (merge del PR #18), 07:04:35 → 07:05:01 UTC (26 s) |
+| Cambios hechos por el agente | Ninguno |
+
+![Servicios listados con el MCP de Render](./03-mcp-render-servicios.png)
+
+![Último despliegue según el MCP de Render](./03-mcp-render-ultimo-deploy.png)
 
 Reglas:
 
