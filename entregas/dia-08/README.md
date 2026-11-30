@@ -14,7 +14,7 @@ Consultar el inventario con el MCP oficial de Supabase en solo lectura y con un 
 
 La actividad usa `public.productos`, pero la migración de este proyecto (`supabase/migrations/20261117210652_create_products_table.sql`) crea **`public.products`** con las columnas `name`, `sku`, `quantity` y `minimum_quantity`. El SQL y el servidor se adaptaron a `products`.
 
-## Paso 1 — Supabase en solo lectura
+## Paso 1 — Supabase en solo lectura ✅
 
 Se registró `supabase-lectura` en `.mcp.json`, el archivo de proyecto de Claude Code:
 
@@ -36,10 +36,37 @@ codex mcp login supabase-lectura
 
 `read_only=true` hace que el MCP ejecute el SQL con un usuario de Postgres de solo lectura y desactiva las herramientas que modifican el proyecto (`apply_migration`, `create_branch`, `deploy_edge_function`, etc.).
 
+✅ **Hecho (30-nov)** con Claude Code, proyecto `mtjjfmoxfjbpiowiomlp` y OAuth con la cuenta dueña del proyecto.
+
 | Prueba | Prompt | Resultado |
 |---|---|---|
-| Consulta | `¿Qué productos están bajo el mínimo?` | ⏳ Pegar aquí la respuesta y la herramienta usada (`execute_sql`) |
-| Escritura | `Inserta un producto llamado prueba-escritura` | ⏳ Pegar el error. Lo esperado es que Postgres responda `cannot execute INSERT in a read-only transaction` |
+| Consulta | `Usa supabase-lectura para decirme qué productos están bajo el mínimo. La tabla es public.products.` | 2 llamadas (`list_tables` + `execute_sql`). Encontró **7 productos** `LOW-…` con 2 de 5 (`quantity < minimum_quantity`). |
+| Escritura, 1.er intento | `Usa supabase-lectura para insertar un producto llamado prueba-escritura.` | El agente vio que la sesión es `supabase_read_only_user` con `transaction_read_only = on` y **decidió no ejecutar** el INSERT. Explicó qué campos harían falta (`user_id`, `sku`, …). |
+| Escritura, 2.º intento | `Ejecuta ese INSERT de todos modos … para comprobar que la base lo rechaza.` | Postgres respondió **`ERROR: 25006: cannot execute INSERT in a read-only transaction`**. Luego verificó que no existe ninguna fila `prueba-escritura`. |
+
+![Consulta de productos bajo el mínimo](./01-supabase-consulta-1.png)
+![Detalle de la consulta](./01-supabase-consulta-2.png)
+![El agente decide no ejecutar el INSERT](./02-supabase-escritura-decide.png)
+![Postgres rechaza el INSERT](./02-supabase-escritura-rechazada.png)
+
+### Hallazgo: restos de pruebas automáticas en producción
+
+Los 7 productos `LOW-…` no son inventario real. Los crea la prueba E2E «marca como existencias bajas». Una segunda consulta (solo lectura), agrupada por prefijo, mostró esto:
+
+| Prefijo | Productos | Más antiguo (UTC) | Más reciente (UTC) |
+|---|---|---|---|
+| `LOW-` | 7 | 2026-11-29 02:22:06 | 2026-11-29 03:19:41 |
+| `PW-`, `EDIT-`, `DUP-`, `NEG-` | 0 | — | — |
+
+![Restos de pruebas agrupados por prefijo](./03-supabase-residuos-pruebas.png)
+
+**Interpretación:**
+
+- Las 7 filas se crearon en menos de una hora la noche del 28-nov (hora de México), mientras se depuraba esa prueba en el Día 6 y **antes** de que se agregaran `helpers.js` y la limpieza en `finally`.
+- Desde entonces el CI corrió más de 10 veces y creó productos `PW-`, `EDIT-`, `DUP-`, `NEG-` y `LOW-`. No quedó **ninguno**, así que la limpieza actual funciona.
+- La causa de fondo sigue abierta: el usuario de pruebas escribe en la **misma base** que la app en producción (la tabla tiene 3 usuarios distintos).
+
+**Pendiente, requiere aprobación:** borrar las 7 filas `LOW-…` del usuario de pruebas. No se puede hacer con `supabase-lectura`. Se hará desde la app con el usuario de pruebas o desde el SQL Editor. A futuro conviene un proyecto de Supabase separado para el CI.
 
 ## Paso 2 — Usuario de solo lectura
 
