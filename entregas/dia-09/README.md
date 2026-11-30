@@ -128,7 +128,7 @@ Reglas:
 - Aprueba manualmente cada despliegue.
 - Rechaza cualquier llamada a `update_environment_variables` o similar.
 
-## Paso 4 — Provocar y diagnosticar la falla ⏳
+## Paso 4 — Provocar y diagnosticar la falla ✅
 
 Esto modifica `main` y lanza un despliegue, así que requiere tu aprobación explícita.
 
@@ -155,6 +155,29 @@ variables ni lances despliegues sin preguntarme.
 - En el log de compilación: `npm error Missing script: "no-existe"`.
 - Después: `error: failed to solve: process "/bin/sh -c npm run no-existe" did not complete successfully: exit code: 1`.
 - La línea responsable es `RUN npm run no-existe` del Dockerfile.
+
+✅ **Hecho (30-nov).**
+
+- [PR #20](https://github.com/eve568/mini-inventario/pull/20) agregó `RUN npm run no-existe` (línea 33 del Dockerfile). Se integró con aprobación explícita.
+- Antes de integrar, el check «Contenedor Docker» del PR ya estaba en **failure** y las demás pruebas en verde.
+- Render lanzó el despliegue `dep-dc6pbngae00c73bg96dg` (build `bld-dc6pbngae00c73bg96e0`) por el commit nuevo `edb75ae`. Terminó en **build_failed** de 15:27:26 a 15:27:34 UTC.
+- El despliegue anterior (`2210bbd`) siguió en **live**, así que la app no se cayó.
+
+**Diagnóstico del agente** (MCP de Render: `list_deploys` + `list_logs`, aprobados a mano):
+
+1. Los pasos 1 a 6 del Dockerfile terminan bien, desde la caché.
+2. El paso 7/7 ejecuta `RUN npm run no-existe`.
+3. npm responde `npm error Missing script: "no-existe"`.
+4. Docker falla con `ERROR: process "/bin/sh -c npm run no-existe" did not complete successfully: exit code: 1`.
+5. Render marca el despliegue como `build_failed`.
+
+Línea culpable: **33** del `Dockerfile`. Arreglo propuesto: borrar las líneas 32 y 33. El agente no cambió variables ni lanzó despliegues.
+
+![Despliegue fallido según el MCP de Render](./04-mcp-render-deploy-fallido.png)
+
+![Diagnóstico con logs del MCP de Render](./05-mcp-render-diagnostico.png)
+
+Coincide con el resultado esperado escrito antes de provocar la falla.
 
 El job «Contenedor Docker» del CI detecta la misma falla antes de llegar a Render, en `docker build`. Ese es el argumento para no hacer merge con el CI en rojo.
 
