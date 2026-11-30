@@ -60,3 +60,22 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  mcp:
+    name: Servidor MCP (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar dependencias del servidor MCP
+        run: pip install -r mcp-inventario/requirements.txt
+
+      - name: Ejecutar pruebas del servidor MCP
+        run: python -m unittest discover -s mcp-inventario -v
