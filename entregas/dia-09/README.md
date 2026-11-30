@@ -210,6 +210,19 @@ La primera petición puede tardar cerca de un minuto, porque el servicio Free se
 
 ![App reparada en Render con sesión iniciada](./06-render-reparado.png)
 
+**Verificación con agente** (Claude Code + MCP de Render + `playwright-cli`):
+
+- El agente confirmó con el MCP que `19e42f1` está en **live** y que el despliegue anterior (`2210bbd`) quedó `deactivated`.
+- `playwright-cli` no estaba instalado, así que el agente usó `npx @playwright/cli` sin instalarlo globalmente.
+- Abrió la URL pública: título «Mini Inventario», pantalla de inicio de sesión y un único error de consola, `/favicon.ico` 404, que no afecta el funcionamiento.
+- No inició sesión, porque `TEST_EMAIL` y `TEST_PASSWORD` no estaban en el entorno. La captura con sesión iniciada es la de arriba, tomada a mano.
+
+![Captura tomada por playwright-cli](./07-playwright-cli-render.png)
+
+![Respuesta del agente](./07-playwright-cli-agente.png)
+
+**Observación:** el agente ejecutó `npx @playwright/cli`, que descarga y ejecuta un paquete. Conviene revisar ese tipo de comando antes de aprobarlo. El 404 de `/favicon.ico` queda como mejora menor pendiente.
+
 ## Bitácora
 
 | Evidencia | Detalle |
