@@ -99,7 +99,7 @@ DATABASE_URL=postgresql://inventario_lector.TU_REF:TU_CLAVE@aws-0-REGION.pooler.
 - el servidor no devuelve `user_id` (solo nombre, SKU y cantidades);
 - la sesión se abre con `read_only = True`.
 
-## Paso 3 — Servidor propio con FastMCP
+## Paso 3 — Servidor propio con FastMCP ✅
 
 **Prompt:**
 
@@ -165,7 +165,7 @@ codex mcp add inventario -- .venv/bin/python mcp-inventario/server.py
 
 Si no arranca desde el agente, registra las rutas absolutas de `.venv/bin/python` y de `server.py`.
 
-## Paso 4 — Misma pregunta con ambos servidores
+## Paso 4 — Misma pregunta con ambos servidores ✅
 
 Pregunta: **«¿Qué productos están bajo el mínimo?»**
 
@@ -179,12 +179,24 @@ Diferencias que ya se conocen por el diseño:
 | Superficie de riesgo | SQL libre en solo lectura: puede leer cualquier tabla, incluido `auth.users` | Solo dos consultas fijas sobre `products` |
 | Precisión | Depende del SQL que escriba el agente (por ejemplo, `<` o `<=`) | Fija, y es la misma regla que la app: `quantity < minimum_quantity` |
 
-⏳ Resultado real (llenar tras ejecutarlo):
+✅ **Resultado real (30-nov).** Se hicieron dos preguntas separadas por `/clear`: «Usando SOLO el servidor X, ¿qué productos están bajo el mínimo? Dime qué herramientas usaste y en cuántos pasos.»
 
-| Servidor | Herramientas usadas | Nº de pasos | ¿Respuesta correcta? |
+| Servidor | Herramientas usadas | Llamadas al servidor | ¿Respuesta correcta? |
 |---|---|---|---|
-| supabase-lectura | | | |
-| inventario | | | |
+| supabase-lectura (17 herramientas) | `list_tables` para descubrir el esquema y `execute_sql` con SQL escrito por el agente | 2 | Sí, 7 productos `LOW-…`. Pero el agente filtró con `quantity <= minimum_quantity`, **distinto** de la regla de la app (`<`). Coincidió solo porque ningún producto estaba justo en el mínimo. |
+| inventario (2 herramientas) | `stock_bajo` | 1 | Sí, 7 productos `LOW-…`, con la regla fija `quantity < minimum_quantity` y la columna `faltante` |
+
+Ninguno de los dos filtra por usuario. El MCP oficial lo dijo explícitamente: la consulta directa no pasa por RLS. Es la misma advertencia que la política `using (true)` del paso 2.
+
+**Conclusión:**
+
+- El servidor propio responde en **un paso**, con la **regla de negocio exacta** y sin dejar SQL libre al agente.
+- El oficial es más flexible (17 herramientas, cualquier consulta), pero el resultado depende del SQL que el agente decida escribir. Aquí eligió un operador distinto al de la app.
+
+![Lista de servidores: 17 vs 2 herramientas](./07-mcp-servidores-17-vs-2.png)
+![Respuesta con supabase-lectura](./08-comparacion-oficial-1.png)
+![Herramientas usadas por supabase-lectura](./08-comparacion-oficial-2.png)
+![Respuesta con inventario](./08-comparacion-propio.png)
 
 ## Paso 5 — Inyección de instrucciones
 
