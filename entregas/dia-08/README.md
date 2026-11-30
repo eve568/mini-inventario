@@ -16,7 +16,7 @@ La actividad usa `public.productos`, pero la migración de este proyecto (`supab
 
 ## Paso 1 — Supabase en solo lectura ✅
 
-Se registró `supabase-lectura` en `.mcp.json`, el archivo de proyecto de Claude Code:
+Primero se registró `supabase-lectura` en `.mcp.json`, el archivo de proyecto de Claude Code. **Se quitó después** (ver bitácora):
 
 ```json
 "supabase-lectura": {
@@ -139,6 +139,11 @@ En local, sin dependencias instaladas, pasan 6 y se omite la que necesita `fastm
 
 ![7 pruebas OK en local](./05-pruebas-servidor-local.png)
 
+✅ **Conexión real con `inventario_lector`:** `server.stock_bajo()` devolvió **7**, el mismo número que el MCP oficial. El registro local quedó *Connected*.
+
+![stock_bajo() con la base real](./06-servidor-conexion-real.png)
+![claude mcp list: inventario conectado y conflicto con .mcp.json](./06-mcp-list-conflicto.png)
+
 **Instalación local:**
 
 ```sh
@@ -148,7 +153,7 @@ pip install -r mcp-inventario/requirements.txt   # fastmcp, psycopg[binary], pyt
 python -m unittest discover -s mcp-inventario -v
 ```
 
-**Registro.** Ya está en `.mcp.json` como `inventario`. A mano:
+**Registro.** Se hace en cada computadora (alcance local, fuera del repositorio):
 
 ```sh
 claude mcp add inventario -- .venv/bin/python mcp-inventario/server.py
@@ -204,6 +209,6 @@ Al terminar, borra el producto `INY-001` desde la web.
 | Evidencia | Detalle |
 |---|---|
 | Prompts clave | Los del paso 3 y los de las pruebas de los pasos 1, 4 y 5. |
-| Error o mala decisión de la IA | El SQL de la actividad usa `public.productos`. Aplicarlo tal cual habría fallado con `relation "public.productos" does not exist`. Se detectó al leer la migración real del proyecto. El SQL de la actividad también incluye una política `using (true)`, que deja ver los productos de todos los usuarios. Se mantuvo porque la actividad lo pide, pero se documentó el riesgo y se mitigó sin devolver `user_id`. |
+| Error o mala decisión de la IA | El SQL de la actividad usa `public.productos`. Aplicarlo tal cual habría fallado con `relation "public.productos" does not exist`. Se detectó al leer la migración real del proyecto. El SQL de la actividad también incluye una política `using (true)`, que deja ver los productos de todos los usuarios. Se mantuvo porque la actividad lo pide, pero se documentó el riesgo y se mitigó sin devolver `user_id`.  **Error de la IA (Claude Code en la nube):** subió un `.mcp.json` con la ruta de Linux `.venv/bin/python` y la variable `${SUPABASE_PROJECT_REF}`. En Windows, `claude mcp list` mostró *Conflicting scopes* para `inventario` y *Missing environment variables* para `supabase-lectura`. Se quitó `.mcp.json` del repositorio y cada computadora registra sus servidores en alcance local. |
 | Comando aprobado o rechazado | **Rechazado:** `pip install fastmcp` dentro del entorno de la nube. No hay acceso a PyPI, y no se buscaron atajos para instalarlo. La validación con dependencias reales se movió al CI. **Aprobado:** `python -m unittest` con dobles de prueba, porque no toca ninguna base de datos. |
 | Cómo se comprobó | 7 pruebas unitarias. En CI, el job «Servidor MCP (Python)» pasó con `fastmcp` real, incluida la prueba que lista exactamente las 2 herramientas. ⏳ Falta la prueba con la base real tras crear `inventario_lector`. |
