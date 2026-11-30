@@ -95,7 +95,7 @@ jobs:
         run: |
           contenido=$(docker run --rm mini-inventario ls -A /app)
           echo "$contenido"
-          for prohibido in .env tests test entregas node_modules/@playwright; do
+          for prohibido in .env tests test entregas node_modules/@playwright/test node_modules/playwright; do
             if docker run --rm mini-inventario test -e "/app/$prohibido"; then
               detalle=$(docker run --rm mini-inventario sh -c "ls -la /app/$prohibido 2>&1 | head -5; npm ls --omit=dev @playwright/test 2>&1 | head -5" | tr '\n' ' ')
               echo "::error::La imagen contiene /app/$prohibido -> $detalle"
