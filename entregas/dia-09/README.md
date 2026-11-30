@@ -6,7 +6,7 @@ Empaquetar Mini Inventario en un contenedor, publicarlo en Render con una URL re
 
 - Rama: `dia-09-docker`
 - PR: [#16](https://github.com/eve568/mini-inventario/pull/16)
-- URL pública: ⏳ `https://mini-inventario-XXXX.onrender.com` (se obtiene al crear el servicio)
+- URL pública: https://mini-inventario-elol.onrender.com
 
 > **Cómo leer este documento.** El contenedor se construyó, se ejecutó y se verificó en el CI de GitHub Actions: esta sesión en la nube no tiene demonio de Docker. Crear el servicio en Render, conectar su MCP y provocar la falla en `main` requieren tu cuenta y tu aprobación, porque `AGENTS.md` pide aprobación explícita antes de desplegar. Esos pasos están marcados con ⏳ y traen las instrucciones exactas. No se inventaron capturas ni logs.
 
@@ -64,7 +64,7 @@ docker run --env-file .env -e PORT=3000 -p 3000:3000 mini-inventario
 
 ⏳ Captura local: `entregas/dia-09/01-docker-local.png`
 
-## Paso 2 — Servicio en Render ⏳
+## Paso 2 — Servicio en Render ✅
 
 1. Integra primero los PR en orden: #13 → #14 → #15 → #16, cuando el CI de cada uno esté en verde.
 2. En Render, ve a **New → Web Service** y conecta `eve568/mini-inventario` (la app de Render ya está instalada en el repositorio).
@@ -76,6 +76,12 @@ docker run --env-file .env -e PORT=3000 -p 3000:3000 mini-inventario
 5. Deja **Auto-Deploy: On Commit**.
 6. Opcional: en **Health Check Path**, escribe `/health`.
 7. Abre la URL pública, inicia sesión y guarda la captura `entregas/dia-09/02-render-login.png`.
+
+✅ **Hecho (30-nov).** Servicio `mini-inventario-elol` en Render, desplegado desde `main` (`2210bbd`). Se inició sesión y se ven los productos del usuario:
+
+![Mini Inventario en Render con sesión iniciada](./02-render-login.png)
+
+No se subió la captura de la pantalla de inicio de sesión, porque muestra el correo personal y el repositorio es público.
 
 En Supabase, agrega la URL de Render en **Authentication → URL Configuration** si usas enlaces de confirmación por correo.
 
