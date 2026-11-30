@@ -8,6 +8,8 @@ Empaquetar Mini Inventario en un contenedor, publicarlo en Render con una URL re
 - PR: [#16](https://github.com/eve568/mini-inventario/pull/16)
 - URL pública: https://mini-inventario-elol.onrender.com
 
+> **Estado final (30-nov): los cinco pasos están completos.** La nota siguiente es la original, de antes de tener acceso a Render.
+>
 > **Cómo leer este documento.** El contenedor se construyó, se ejecutó y se verificó en el CI de GitHub Actions: esta sesión en la nube no tiene demonio de Docker. Crear el servicio en Render, conectar su MCP y provocar la falla en `main` requieren tu cuenta y tu aprobación, porque `AGENTS.md` pide aprobación explícita antes de desplegar. Esos pasos están marcados con ⏳ y traen las instrucciones exactas. No se inventaron capturas ni logs.
 
 ## Paso 1 — Contenedor
@@ -188,7 +190,7 @@ El job «Contenedor Docker» del CI detecta la misma falla antes de llegar a Ren
 | Captura del despliegue fallido: `03-render-deploy-fallido.png` | ⏳ |
 | Si el MCP no conecta: error de conexión y logs del panel | ⏳ |
 
-## Paso 5 — Reparar y verificar ⏳
+## Paso 5 — Reparar y verificar ✅
 
 Quita la línea, haz merge, espera el despliegue en verde y pide:
 
@@ -199,11 +201,20 @@ TEST_EMAIL y TEST_PASSWORD del entorno y toma una captura.
 
 La primera petición puede tardar cerca de un minuto, porque el servicio Free se duerme tras 15 minutos sin tráfico. Guarda `04-render-reparado.png`.
 
+✅ **Hecho (30-nov).**
+
+- [PR #21](https://github.com/eve568/mini-inventario/pull/21) quitó las líneas 32 y 33 del Dockerfile. Tenía el CI en verde (Pruebas, MCP y Contenedor Docker) y se integró con aprobación.
+- Render desplegó `dep-dc6potbm8hqs73c5jbh0` por el commit nuevo `19e42f1`. Quedó en **live** de 15:55:33 a 15:55:58 UTC (25 s).
+- Historial de despliegues: `2210bbd` live → `edb75ae` **build_failed** → `19e42f1` **live**.
+- Se abrió la URL pública, se inició sesión y se ven los productos:
+
+![App reparada en Render con sesión iniciada](./06-render-reparado.png)
+
 ## Bitácora
 
 | Evidencia | Detalle |
 |---|---|
 | Prompts clave | El del Dockerfile, el de diagnóstico y el de verificación con `playwright-cli`. |
 | Error o mala decisión de la IA | La primera versión del job de CI buscaba la carpeta `/app/node_modules/@playwright` y marcó la imagen como insegura. Al añadir un diagnóstico al mensaje de error, la anotación mostró que la carpeta estaba **vacía** (`npm ls` → `(empty)`): npm deja el directorio del *scope* al omitir dependencias de desarrollo. Era un falso positivo; se corrigió para buscar el paquete `@playwright/test`. |
-| Comando aprobado o rechazado | **Rechazado por el entorno:** integrar PR en `main` desde esta sesión; integrar despliega, y `AGENTS.md` exige aprobación. **No ejecutado a propósito:** el commit con `RUN npm run no-existe` en `main`, porque provoca un despliegue y debe aprobarlo la dueña del repositorio. |
-| Cómo se comprobó | Las anotaciones del check run «Contenedor Docker» (build, ausencia de `.env`, arranque con `PORT=10000`, `/health` = ok) y la prueba unitaria de host y puerto. ⏳ Falta la URL pública con inicio de sesión. |
+| Comando aprobado o rechazado | **Aprobados:** `list_workspaces`, `list_services`, `list_deploys` y `list_logs` del MCP de Render, todos de lectura y aprobados a mano con el *auto mode* apagado; también la integración de los PR #20 (falla) y #21 (reparación), con aprobación explícita en el chat. **Rechazado o evitado:** registrar el MCP con `-s project`, porque guardaría la llave en `.mcp.json`, que se sube al repositorio. La llave de API se cambió por OAuth tras quedar expuesta en una captura. |
+| Cómo se comprobó | El CI («Contenedor Docker» en rojo con la falla y en verde con la reparación), los estados de despliegue leídos con el MCP de Render (`build_failed` → `live`) y la URL pública con sesión iniciada. |
