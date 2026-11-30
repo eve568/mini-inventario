@@ -29,5 +29,8 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
 
+# FALLA PROVOCADA (Día 9, paso 4): este script no existe. Quitar al terminar el diagnóstico.
+RUN npm run no-existe
+
 # Arranca el servidor; escucha en 0.0.0.0 y en process.env.PORT.
 CMD ["node", "server.js"]
