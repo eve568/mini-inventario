@@ -1,9 +1,20 @@
 (() => {
   const integerMaximum = 2_147_483_647;
 
+  // Debe coincidir con normalizeSku de server.js (incidente #17).
+  function normalizeSku(value) {
+    return value
+      .normalize('NFKC')
+      .replace(/\p{Cf}/gu, '')
+      .toUpperCase()
+      .normalize('NFKC')
+      .replace(/\s+/gu, ' ')
+      .trim();
+  }
+
   function normalize(input) {
     const name = String(input.name ?? '').trim();
-    const sku = String(input.sku ?? '').trim().toUpperCase();
+    const sku = normalizeSku(String(input.sku ?? ''));
     const quantityValue = String(input.quantity ?? '').trim();
     const minimumQuantityValue = String(input.minimum_quantity ?? '').trim();
     if (!name) throw new Error('Escribe el nombre del producto.');

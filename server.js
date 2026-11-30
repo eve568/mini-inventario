@@ -16,6 +16,18 @@ const productColumns = 'id,user_id,name,sku,quantity,minimum_quantity,created_at
 const productFields = ['name', 'sku', 'quantity', 'minimum_quantity'];
 const integerMaximum = 2_147_483_647;
 
+// Incidente #17: unifica variantes Unicode (ancho completo, espacios duros, caracteres invisibles)
+// para que dos SKU que se ven iguales sean iguales también para la restricción única de la base.
+function normalizeSku(value) {
+  return value
+    .normalize('NFKC')
+    .replace(/\p{Cf}/gu, '')
+    .toUpperCase()
+    .normalize('NFKC')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}
+
 class ApiError extends Error {
   constructor(status, message) {
     super(message);
@@ -54,7 +66,7 @@ function normalizeProduct(input, { partial = false } = {}) {
       if (typeof input[field] !== 'string') {
         throw new ApiError(400, field === 'name' ? 'El nombre no es válido.' : 'El SKU no es válido.');
       }
-      const value = field === 'name' ? input[field].trim() : input[field].trim().toUpperCase();
+      const value = field === 'name' ? input[field].trim() : normalizeSku(input[field]);
       if (!value) {
         throw new ApiError(400, field === 'name' ? 'Escribe el nombre del producto.' : 'Escribe el SKU del producto.');
       }
@@ -283,4 +295,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { ApiError, createApp, isPublicSupabaseKey, normalizeProduct };
+module.exports = { ApiError, createApp, isPublicSupabaseKey, normalizeProduct, normalizeSku };

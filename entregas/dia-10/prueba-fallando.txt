@@ -1,0 +1,16 @@
+Commit 7e7f7d9 — rama dia-10-incidente, solo la prueba, SIN corrección.
+Check run «Pruebas automatizadas»: failure (Supabase real, CI de GitHub Actions)
+
+🎭 Playwright Run Summary
+  3 failed
+    [chromium] › tests/e2e/incidente-sku.spec.js:26:3 › rechaza un SKU repetido con espacio de ancho cero al final
+    [chromium] › tests/e2e/incidente-sku.spec.js:26:3 › rechaza un SKU repetido con espacio duro en lugar del guion
+    [chromium] › tests/e2e/incidente-sku.spec.js:26:3 › rechaza un SKU repetido con letras de ancho completo
+
+    Error: expect(locator).toHaveText(expected) failed
+    Locator: getByRole('alert')
+    Expected: "Ya existe un producto con ese SKU."
+    Timeout: 5000ms
+    Error: element(s) not found
+
+(«el reporte de cantidad -5 ya se rechaza» y las 6 pruebas anteriores pasaron.)

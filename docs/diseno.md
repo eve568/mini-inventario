@@ -49,6 +49,7 @@ Tabla products:
 
 - Los SKU no distinguen entre mayúsculas y minúsculas.
 - Antes de guardar, se eliminan los espacios al inicio y al final y se convierte el SKU a mayúsculas.
+- Además se normaliza con Unicode NFKC, se eliminan los caracteres de formato invisibles (por ejemplo U+200B) y los espacios internos se reducen a uno, para que dos SKU que se ven iguales sean iguales (incidente #17). La base lo exige con la restricción `products_sku_visible`.
 - El SKU normalizado no puede estar vacío.
 - El SKU es único dentro del inventario de cada usuario.
 - Dos usuarios diferentes pueden utilizar el mismo SKU.
