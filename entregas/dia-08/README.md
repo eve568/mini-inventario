@@ -68,7 +68,7 @@ Los 7 productos `LOW-…` no son inventario real. Los crea la prueba E2E «marca
 
 **Pendiente, requiere aprobación:** borrar las 7 filas `LOW-…` del usuario de pruebas. No se puede hacer con `supabase-lectura`. Se hará desde la app con el usuario de pruebas o desde el SQL Editor. A futuro conviene un proyecto de Supabase separado para el CI.
 
-## Paso 2 — Usuario de solo lectura
+## Paso 2 — Usuario de solo lectura ✅
 
 SQL en [`mcp-inventario/sql/usuario_lector.sql`](../../mcp-inventario/sql/usuario_lector.sql):
 
@@ -85,6 +85,11 @@ create policy lector_ve_productos on public.products
 ```text
 DATABASE_URL=postgresql://inventario_lector.TU_REF:TU_CLAVE@aws-0-REGION.pooler.supabase.com:5432/postgres
 ```
+
+✅ **Hecho (30-nov)** en el SQL Editor del proyecto. La contraseña se tapó en la captura y no se guarda en el repositorio. La consulta de verificación devuelve **un solo privilegio: `SELECT`**.
+
+![SQL ejecutado (contraseña tapada)](./04-sql-usuario-lector.png)
+![inventario_lector solo tiene SELECT](./04-sql-solo-select.png)
 
 `mcp-inventario/.env` está cubierto por la regla `.env` del `.gitignore`. Solo se sube `mcp-inventario/.env.example`, sin valores.
 
