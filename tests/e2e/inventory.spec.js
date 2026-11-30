@@ -119,11 +119,9 @@ test('marca como existencias bajas un producto debajo del mínimo', async ({ pag
     await expect(product).toContainText('Existencias bajas');
 
     const filter = page.locator('#low-stock-filter');
-const filterLabel = page.locator('label.filter-control');
-
-await filterLabel.click();
-await expect(filter).toBeChecked();
-await expect(product).toBeVisible();
+    await page.locator('label.filter-control').click();
+    await expect(filter).toBeChecked();
+    await expect(product).toBeVisible();
   } finally {
     await deleteProductBySku(page, sku);
   }
