@@ -79,3 +79,43 @@ jobs:
 
       - name: Ejecutar pruebas del servidor MCP
         run: python -m unittest discover -s mcp-inventario -v
+
+  docker:
+    name: Contenedor Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Construir la imagen
+        run: docker build -t mini-inventario .
+
+      - name: Comprobar que la imagen no contiene secretos ni pruebas
+        run: |
+          contenido=$(docker run --rm mini-inventario ls -A /app)
+          echo "$contenido"
+          for prohibido in .env tests test entregas node_modules/@playwright; do
+            if docker run --rm mini-inventario test -e "/app/$prohibido"; then
+              echo "::error::La imagen contiene /app/$prohibido"
+              exit 1
+            fi
+          done
+
+      - name: Arrancar el contenedor y consultar /health
+        run: |
+          docker run -d --name app -e PORT=10000 -p 10000:10000 \
+            -e SUPABASE_URL=https://ejemplo.supabase.co \
+            -e SUPABASE_KEY=sb_publishable_ci_falsa \
+            mini-inventario
+          for intento in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:10000/health; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:10000/health | grep -q '"ok"'
+          curl -fsS http://127.0.0.1:10000/ | grep -q 'Mini Inventario'
+          docker logs app
+
+      - name: Detener el contenedor
+        if: always()
+        run: docker rm -f app || true

@@ -1,0 +1,30 @@
+# Secretos: nunca entran en la imagen. Las llaves se configuran en el panel de Render.
+.env
+.env.*
+**/.env
+
+# Dependencias: se instalan dentro de la imagen con npm ci.
+node_modules
+.venv
+
+# Pruebas, reportes y evidencias
+tests
+test
+playwright-report
+test-results
+entregas
+
+# Herramientas y metadatos que la app no necesita en ejecución
+.git
+.github
+.claude
+.agents
+.codex
+.mcp.json
+mcp-inventario
+docs
+supabase
+*.md
+.DS_Store
+Dockerfile
+.dockerignore

@@ -96,6 +96,8 @@ function isPublicSupabaseKey(key) {
 function createApp({ env = process.env, createSupabaseClient = createClient } = {}) {
   const app = express();
   const port = Number(env.PORT) || 3000;
+  // En un contenedor hay que escuchar en todas las interfaces, no solo en localhost.
+  const host = env.HOST || '0.0.0.0';
   const supabaseUrl = env.SUPABASE_URL;
   const publicKey = env.SUPABASE_KEY;
 
@@ -270,13 +272,14 @@ function createApp({ env = process.env, createSupabaseClient = createClient } = 
   });
 
   app.locals.port = port;
+  app.locals.host = host;
   return app;
 }
 
 if (require.main === module) {
   const app = createApp();
-  app.listen(app.locals.port, () => {
-    console.log(`Mini Inventario disponible en http://localhost:${app.locals.port}`);
+  app.listen(app.locals.port, app.locals.host, () => {
+    console.log(`Mini Inventario escuchando en http://${app.locals.host}:${app.locals.port}`);
   });
 }
 
