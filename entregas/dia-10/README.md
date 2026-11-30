@@ -3,8 +3,10 @@
 - Issue: [#17](https://github.com/eve568/mini-inventario/issues/17)
 - PR: [#18](https://github.com/eve568/mini-inventario/pull/18) (`Closes #17`)
 - Rama: `dia-10-incidente`
-- URL pública: ⏳ la del servicio de Render del Día 9
+- URL pública: https://mini-inventario-elol.onrender.com
 
+> **Estado final (30-nov): los siete pasos están completos.** La nota siguiente es la original, de antes de tener acceso a Supabase y a Render.
+>
 > **Cómo leer este documento.** La prueba, la corrección y el CI se hicieron y verificaron contra el **Supabase real** de las pruebas, en GitHub Actions. Esta sesión no tiene acceso a Render, al MCP de Supabase ni a `playwright-cli` sobre la URL pública. Por eso la reproducción en producción, la consulta de filas, la aplicación de la migración y la verificación final están marcadas con ⏳. Ninguna de esas filas se llenó con resultados inventados.
 
 ## Paso 1 — Leer el reporte
@@ -47,9 +49,9 @@ en solo lectura. Explica la causa. No cambies nada todavía.
 
 | Evidencia en producción | Resultado |
 |---|---|
-| Captura en la URL pública con `playwright-cli`: `01-produccion-duplicado.png` | ⏳ |
-| Logs de Render: se espera `POST /api/products 201` dos veces y ningún 409 | ⏳ |
-| Datos (MCP de Supabase, solo lectura): `select sku, encode(convert_to(sku,'UTF8'),'hex') from products where sku like 'CAF-001%'` | ⏳ |
+| Reproducción contra la base real | Hecha con la prueba E2E en CI contra el **Supabase de producción**: en rojo antes de la corrección (ver arriba). |
+| Reproducción en la URL pública con `playwright-cli` | **No se hizo.** El PR #18 se integró y desplegó antes de tener Render conectado, así que en la URL pública el error ya no existía. Queda como diferencia con la actividad. |
+| Datos (MCP `supabase-lectura`, solo lectura) | `select sku, encode(convert_to(sku,'UTF8'),'hex') …`: los 12 SKU son ASCII imprimible. Ninguna fila guardada tenía caracteres invisibles. |
 
 ## Paso 3 — Issue
 
@@ -122,7 +124,7 @@ alter table public.products
 
 **Por qué `NOT VALID`:** protege de inmediato todas las escrituras nuevas, incluidas las que llegan directo por la API de Supabase saltándose Express, sin fallar por filas viejas. Cuando las filas viejas estén limpias se ejecuta `validate constraint`.
 
-### Filas incorrectas ya guardadas ⏳ (requiere tu aprobación)
+### Filas incorrectas ya guardadas ✅
 
 1. Ejecuta las consultas 1 y 2 de [`supabase/diagnostics/20261130_sku_invisibles.sql`](../../supabase/diagnostics/20261130_sku_invisibles.sql) con el MCP `supabase-lectura`. Son solo lectura: cuentan las filas y muestran el SKU en hexadecimal, el SKU propuesto y si choca con otro producto.
 2. Propuesta (sección 3 del archivo):
@@ -130,16 +132,28 @@ alter table public.products
    - Filas **con** choque (duplicados reales): **no se borran**. Se renombran con el sufijo `-DUP-xxxx` para que la persona usuaria decida si fusionarlas.
 3. Con tu aprobación, aplica la migración (`apply_migration` con el MCP de Supabase **sin** `read_only`, o el SQL Editor) y después `alter table public.products validate constraint products_sku_visible;`.
 
+✅ **Hecho (30-nov):**
+
 | Dato | Resultado |
 |---|---|
-| Filas que incumplen la regla | ⏳ |
-| Filas con choque | ⏳ |
-| Decisión aprobada | ⏳ |
-| Migración aplicada y validada | ⏳ |
+| Filas que incumplen la regla (consulta 1, MCP `supabase-lectura`) | **0** de 12 |
+| Filas con choque | 0 |
+| Decisión | No hay datos que corregir. La migración se aplicó **directamente con validación**. |
+| Migración aplicada y validada | La dueña del proyecto la ejecutó en el SQL Editor; esa ejecución fue su aprobación. `products_sku_visible` quedó con `convalidated = true`. |
+| La base rechaza por sí sola | `begin; insert … 'CAF-001' \|\| chr(8203) …; rollback;` → **`ERROR 23514: new row for relation "products" violates check constraint "products_sku_visible"`**. En el detalle, la fila se ve como `CAF-001`, idéntica a un SKU normal: justo el problema del incidente. |
+
+![Conteo: 0 filas incorrectas](./03-conteo-filas-1.png)
+![SKU en hexadecimal: todos ASCII](./03-conteo-filas-2.png)
+![Migración validada](./04-migracion-validada.png)
+![La base rechaza el SKU con U+200B](./04-base-rechaza-invisible.png)
+
+**Falsa alarma investigada:** la consulta 2 mostró `DUP-12952B6E` y `EDITA-2641CB6E`, que parecían restos de las pruebas E2E. Un minuto después ya no existían. Según la API de GitHub Actions, el CI del PR #22 corrió de 18:08:18 a 18:09:11 UTC, y la consulta se hizo a las 18:09: atrapó los productos **a mitad de una prueba**. La limpieza funciona, pero confirma que **el CI escribe en la base de producción en tiempo real**.
+
+![Los productos ya no existen](./03-restos-desaparecen.png)
 
 Si `validate constraint` falla, todavía quedan filas incorrectas. Resuélvelas primero.
 
-## Paso 6 — Publicar y verificar ⏳
+## Paso 6 — Publicar y verificar ✅
 
 1. Integra en orden #13 → #14 → #15 → #16 → #18. Integrar #18 cierra #17.
 2. Espera el despliegue en Render y repite el caso en la URL pública con `playwright-cli`. Debe aparecer «Ya existe un producto con ese SKU.».
@@ -148,7 +162,12 @@ Si `validate constraint` falla, todavía quedan filas incorrectas. Resuélvelas 
 | Evidencia | Resultado |
 |---|---|
 | CI del PR #18 | ✅ Pruebas automatizadas, Servidor MCP y Contenedor Docker en `success` |
-| URL pública rechaza el caso | ⏳ |
+| Despliegue | Render `live` con `2210bbd` (#18) y luego con `19e42f1` |
+| URL pública, SKU `ＰＲＯＤ００１` (ancho completo) contra `PROD001` existente | ✅ «Ya existe un producto con ese SKU.» y la lista sigue con 2 productos |
+| URL pública, SKU `PROD001` + U+200B | ✅ «Ya existe un producto con ese SKU.» Advertencia: al copiar desde un chat, el carácter invisible pudo perderse. La prueba A sí es concluyente, y el caso U+200B está cubierto por la prueba E2E y por la restricción de la base. |
+
+![Producción rechaza ancho completo](./05-produccion-ancho-completo.png)
+![Producción rechaza SKU con invisible](./05-produccion-invisible.png)
 
 ## Paso 7 — Cerrar el ciclo
 
@@ -157,6 +176,12 @@ Si `validate constraint` falla, todavía quedan filas incorrectas. Resuélvelas 
 - «Normalizado» no significaba lo mismo en todas partes. El diseño decía *trim + mayúsculas*, pero los usuarios pegan texto con Unicode invisible.
 - Ahora la regla vive en tres lugares (navegador, Express y base), con una prueba de paridad entre los dos primeros y una prueba E2E que reproduce el reporte con datos reales.
 - El caso de cantidad -5 quedó como prueba de regresión, aunque ya estaba bloqueado.
+
+**Hallazgos de los días 8 a 10 que alimentan el siguiente requisito:**
+
+- La app **no tiene botón para borrar** productos, aunque el servidor sí lo permite.
+- El CI y la app en producción comparten base de datos: hay 7 restos `LOW-…` y productos de prueba visibles en tiempo real.
+- Los lectores administrativos ven los productos de todos los usuarios.
 
 **Siguiente requisito:** **búsqueda de productos por SKU o nombre** en la web, usando la misma `normalizeSku` para buscar. Así, quien pegue `CAF-001␣` encuentra el producto existente en lugar de intentar crearlo otra vez. Una alternativa es restringir el SKU a `[A-Z0-9._ -]` y mostrar el error al escribir.
 
@@ -181,4 +206,4 @@ Si `validate constraint` falla, todavía quedan filas incorrectas. Resuélvelas 
 | Prompts clave | Los de los pasos 2 y 5, y «Pide crear el issue con gh…» del paso 3. |
 | Error o mala decisión de la IA | La primera versión de la prueba limpiaba con `deleteProductBySku` (búsqueda exacta). Antes de la corrección habría dejado basura en Supabase: las copias con `U+200B` y el original con espacio no coinciden byte a byte. Se detectó al revisar qué guardaba realmente cada variante y se cambió por `deleteProductsByMarker`, que busca el marcador aleatorio en el nombre. Además, en la primera ejecución en rojo el CI solo decía «exit code 1». Se agregó el reporter `github` de Playwright para ver la causa exacta en las anotaciones. |
 | Comando aprobado o rechazado | **Rechazado, a propósito:** aplicar la migración y modificar filas. La actividad y `AGENTS.md` exigen ver primero cuántas filas incumplen y aprobar. **Bloqueado por el entorno:** el merge del PR. **Aprobado:** `gh api …/issues` para crear el issue, porque la actividad lo pide y no toca datos. |
-| Cómo se comprobó | El CI con Supabase real, en rojo antes y en verde después. Las pruebas unitarias de normalización y paridad (8 pasan en local con dobles de las dependencias). ⏳ Falta la URL pública. |
+| Cómo se comprobó | El CI con Supabase real, en rojo antes y en verde después. Las pruebas unitarias de normalización y paridad. El conteo de filas (0) y los hexadecimales con el MCP en solo lectura. La restricción validada y el `ERROR 23514` al insertar directo en la base. Los dos casos rechazados en la URL pública. |
