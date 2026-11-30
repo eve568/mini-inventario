@@ -22,7 +22,7 @@ test('inicia sesión con un usuario confirmado', async ({ page }) => {
 
 test('rechaza una contraseña incorrecta', async ({ page }) => {
   await signIn(page, { email, password: `${password}-incorrecta` });
-  await expect(page.locator('#auth-message')).toContainText('No se pudo iniciar sesión', { timeout: 10_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'No se pudo iniciar sesión' })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole('heading', { name: /Productos/ })).toBeHidden();
 });
 
