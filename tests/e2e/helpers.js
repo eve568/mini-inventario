@@ -85,7 +85,27 @@ async function deleteProductBySku(page, sku) {
   }
 }
 
+// Borra los productos cuyo nombre contiene el marcador aleatorio de la prueba
+// (útil cuando el SKU guardado puede llevar caracteres invisibles).
+async function deleteProductsByMarker(page, marker) {
+  if (page.isClosed()) return;
+  try {
+    const token = await accessToken(page);
+    if (!token) return;
+    const products = await listProducts(page);
+    for (const product of products.filter((item) => item.name.includes(marker))) {
+      await page.request.delete(
+        new URL(`/api/products/${encodeURIComponent(product.id)}`, page.url()).toString(),
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+    }
+  } catch (error) {
+    console.warn('No se pudieron limpiar los productos de prueba:', error.message);
+  }
+}
+
 module.exports = {
+  deleteProductsByMarker,
   addProduct,
   deleteProductBySku,
   editProduct,

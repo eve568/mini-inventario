@@ -4,7 +4,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { describe, it } = require('node:test');
 const { createServer } = require('node:http');
-const { createApp, isPublicSupabaseKey, normalizeProduct } = require('../server');
+const { createApp, isPublicSupabaseKey, normalizeProduct, normalizeSku } = require('../server');
 
 const testUser = { id: 'user-1', email: 'uno@example.com' };
 const testProduct = {
@@ -279,5 +279,49 @@ describe('configuración para contenedores', () => {
   it('usa el puerto 3000 si PORT no está definido', () => {
     const app = createApp({ env: baseEnv, createSupabaseClient: fakeClientFactory() });
     assert.equal(app.locals.port, 3000);
+  });
+});
+
+describe('incidente #17: SKU con variantes Unicode', () => {
+  const variantes = [
+    ['espacio de ancho cero', 'CAF-001​'],
+    ['BOM al inicio', '﻿CAF-001'],
+    ['unión de ancho cero en medio', 'CAF‍-001'],
+    ['letras de ancho completo', 'ＣＡＦ-００１'],
+    ['minúsculas y espacios', '  caf-001 ']
+  ];
+
+  for (const [descripcion, entrada] of variantes) {
+    it(`normaliza ${descripcion} a CAF-001`, () => {
+      assert.equal(normalizeSku(entrada), 'CAF-001');
+    });
+  }
+
+  it('unifica espacios duros y repetidos en un solo espacio', () => {
+    assert.equal(normalizeSku('caf   001'), 'CAF 001');
+  });
+
+  it('rechaza un SKU formado solo por caracteres invisibles', () => {
+    assert.throws(
+      () => normalizeProduct({ name: 'Café', sku: '​​', quantity: 1, minimum_quantity: 0 }),
+      /Escribe el SKU/
+    );
+  });
+
+  it('el navegador normaliza igual que Express', async () => {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'public', 'productos.js'), 'utf8');
+    const bodies = [];
+    const sandbox = {
+      window: { AuthReady: Promise.resolve({ accessToken: async () => 'token' }) },
+      fetch: async (_url, options) => {
+        bodies.push(JSON.parse(options.body));
+        return { ok: true, json: async () => ({}) };
+      }
+    };
+    vm.runInNewContext(source, sandbox);
+    for (const [, entrada] of variantes) {
+      await sandbox.window.Productos.save({ name: 'Café', sku: entrada, quantity: '1', minimum_quantity: '0' });
+      assert.equal(bodies.at(-1).sku, normalizeSku(entrada));
+    }
   });
 });
