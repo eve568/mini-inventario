@@ -11,6 +11,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
-# Reportes de Playwright
+# Reportes generados por Playwright
 playwright-report/
 test-results/
+
+# Archivos del sistema
+.DS_Store
