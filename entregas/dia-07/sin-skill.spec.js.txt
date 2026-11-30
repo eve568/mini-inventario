@@ -1,0 +1,125 @@
+const { test, expect } = require('@playwright/test');
+const { randomUUID } = require('node:crypto');
+
+const email = process.env.TEST_EMAIL;
+const password = process.env.TEST_PASSWORD;
+
+test.beforeEach(async ({ page }) => {
+  test.skip(!email || !password, 'Configura TEST_EMAIL y TEST_PASSWORD en .env');
+  await page.goto('/');
+});
+
+async function signIn(page) {
+  await page.getByLabel('Correo electrónico').fill(email);
+  await page.getByLabel('Contraseña').fill(password);
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await expect(page.locator('#workspace')).toBeVisible();
+}
+
+async function accessToken(page) {
+  return page.evaluate(() => {
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (!key || !key.endsWith('-auth-token')) continue;
+      try {
+        const value = JSON.parse(localStorage.getItem(key));
+        if (value?.access_token) return value.access_token;
+      } catch {
+        // Ignora valores de almacenamiento que no sean una sesión de Supabase.
+      }
+    }
+    return null;
+  });
+}
+
+async function deleteProductBySku(page, sku) {
+  if (page.isClosed()) return;
+
+  try {
+    const token = await accessToken(page);
+    if (!token || page.isClosed()) return;
+
+    const headers = { Authorization: `Bearer ${token}` };
+    const response = await page.request.get(
+      new URL('/api/products', page.url()).toString(),
+      { headers }
+    );
+    if (!response.ok()) return;
+
+    const { products } = await response.json();
+    const product = products.find((item) => item.sku === sku);
+    if (product) {
+      await page.request.delete(
+        new URL(`/api/products/${encodeURIComponent(product.id)}`, page.url()).toString(),
+        { headers }
+      );
+    }
+  } catch (error) {
+    console.warn('No se pudo limpiar el producto de prueba:', error.message);
+  }
+}
+
+async function addProduct(page, { name, sku, quantity, minimum }) {
+  await page.getByLabel('Nombre del producto').fill(name);
+  await page.getByLabel('SKU').fill(sku);
+  await page.getByLabel('Cantidad actual').fill(String(quantity));
+  await page.getByLabel('Cantidad mínima').fill(String(minimum));
+  await page.getByRole('button', { name: /Agregar producto/ }).click();
+}
+
+test('edita un producto existente y conserva los cambios', async ({ page }) => {
+  await signIn(page);
+
+  const sku = `EDIT-${randomUUID().slice(0, 8).toUpperCase()}`;
+  const originalName = `Producto original ${sku}`;
+  const updatedName = `Producto editado ${sku}`;
+
+  try {
+    await addProduct(page, { name: originalName, sku, quantity: 12, minimum: 5 });
+
+    const card = page.locator('.product-card').filter({ hasText: sku });
+    await expect(card).toContainText(originalName);
+    await expect(card).not.toContainText('Existencias bajas');
+
+    // Entra en modo edición y comprueba que el formulario se precarga.
+    await page.getByRole('button', { name: `Editar ${originalName}` }).click();
+    await expect(page.locator('#form-title')).toHaveText('Editar producto');
+    await expect(page.getByRole('button', { name: 'Cancelar edición' })).toBeVisible();
+    await expect(page.getByLabel('Nombre del producto')).toHaveValue(originalName);
+    await expect(page.getByLabel('SKU')).toHaveValue(sku);
+    await expect(page.getByLabel('Cantidad actual')).toHaveValue('12');
+    await expect(page.getByLabel('Cantidad mínima')).toHaveValue('5');
+
+    // Cambia nombre y cantidades para que quede por debajo del mínimo.
+    await page.getByLabel('Nombre del producto').fill(updatedName);
+    await page.getByLabel('Cantidad actual').fill('3');
+    await page.getByLabel('Cantidad mínima').fill('8');
+    await page.getByRole('button', { name: /Guardar cambios/ }).click();
+
+    await expect(page.locator('#status-message')).toHaveText('Producto guardado.');
+    await expect(page.locator('#form-error')).toBeHidden();
+
+    // El formulario vuelve al modo de alta.
+    await expect(page.locator('#form-title')).toHaveText('Agregar producto');
+    await expect(page.getByRole('button', { name: 'Cancelar edición' })).toBeHidden();
+    await expect(page.getByLabel('Nombre del producto')).toHaveValue('');
+
+    // La tarjeta muestra los datos nuevos y no se duplicó el producto.
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(updatedName);
+    await expect(card).not.toContainText(originalName);
+    await expect(card.locator('.quantity-block strong')).toHaveText('3');
+    await expect(card.locator('.quantity-block')).toContainText('mín. 8');
+    await expect(card).toContainText('Existencias bajas');
+
+    // Tras recargar, los cambios siguen ahí: se guardaron en el servidor.
+    await page.reload();
+    await expect(page.locator('#workspace')).toBeVisible();
+    await expect(card).toHaveCount(1);
+    await expect(card).toContainText(updatedName);
+    await expect(card.locator('.quantity-block strong')).toHaveText('3');
+    await expect(card.locator('.quantity-block')).toContainText('mín. 8');
+  } finally {
+    await deleteProductBySku(page, sku);
+  }
+});
