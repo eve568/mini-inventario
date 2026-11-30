@@ -201,7 +201,6 @@
         ? await auth.signUp(authEmail.value.trim(), authPassword.value)
         : await auth.signIn(authEmail.value.trim(), authPassword.value);
       if (result.error) throw result.error;
-
       if (authMode === 'sign-up' && !result.data.session) {
         setAuthMessage('Cuenta creada. Revisa tu correo y confirma la dirección para iniciar sesión.');
       } else if (result.data.session) {
