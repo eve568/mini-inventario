@@ -132,6 +132,13 @@ Servidor MCP (Python): success
 
 En local, sin dependencias instaladas, pasan 6 y se omite la que necesita `fastmcp`.
 
+✅ **En la computadora de la alumna (Windows, 30-nov):** las 7 pruebas pasan con las dependencias reales, incluida `test_solo_existen_dos_herramientas`. Las advertencias de `authlib` sobre módulos obsoletos vienen de dependencias de `fastmcp` y no afectan el resultado.
+
+- **Tropiezo:** Python 3.12 no estaba instalado, así que `py -3.12 -m venv` no creó `.venv` y fallaron `Activate.ps1` y `pip`.
+- **Solución:** instalar Python 3.12 y repetir.
+
+![7 pruebas OK en local](./05-pruebas-servidor-local.png)
+
 **Instalación local:**
 
 ```sh
